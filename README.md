@@ -20,8 +20,7 @@ modules/
 ├── mariadb/                 init.sql bootstrap (no secrets)
 ├── noctalia/                starship palette template + hook
 └── umbriel/
-scripts/                     helper scripts (secrets migration, linting)
-secrets/                     sops-encrypted secrets (created by migration)
+scripts/                     helper scripts (linting)
 .githooks/pre-commit         format/lint staged Nix, shell, Python
 ```
 
@@ -148,27 +147,19 @@ Review `ndiff` after a rebuild and use `nrr` to roll back if needed. Commit
 `flake.lock` after a successful `nfu` + `nrs` so input updates are pinned. Keep
 `nixpkgs-unstable` and `linuxPackages_latest`; do not downgrade them.
 
-## Secrets
+## Credentials
 
-Machine secrets are encrypted with sops-nix + age and committed under
-`secrets/`; they are decrypted to `/run/secrets/` at activation:
+This repository is public and contains **no credentials or encrypted secret
+files**. Do not commit passwords, tokens, keys, or sops-encrypted blobs here.
 
-- MariaDB: `/run/secrets/mariadb-website-password`
+- The website database password lives in the root-only file
+  `/root/mariadb-website-password`; `services.websiteDbPasswordFile` in
+  `modules/features/mariadb.nix` points the password service at it.
+- `modules/features/keyring.nix` enables GNOME Keyring as the desktop Secret
+  Service provider; it stores no credentials in the repo.
 
-Bootstrap once as root:
-
-```bash
-sudo ./scripts/migrate-secrets-to-sops.sh
-git add .sops.yaml secrets && nrs
-```
-
-The script generates `/var/lib/sops-nix/key.txt`. **Back that key up**; without
-it `secrets/` is unrecoverable. Edit a secret with:
-
-```bash
-sudo SOPS_AGE_KEY_FILE=/var/lib/sops-nix/key.txt \
-  sops --input-type binary secrets/<file>
-```
+Any credential that was ever published must be rotated — removing it from git
+history does not invalidate it.
 
 ## Git hooks
 
@@ -202,6 +193,8 @@ This file is the single source of project documentation; there is no separate
 `AGENTS.md`. Run the validation commands above before reporting a change, and
 keep `nixfmt` authoritative for formatting.
 
+- Never commit credentials, keys, tokens, or encrypted secret blobs to this
+  public repository.
 - Do not switch (`nrs`), commit, or push unless the user explicitly asks.
   `nrd` builds without switching and is safe to run at any time.
 - New files must be `git add`ed before rebuilding — flakes only see tracked
