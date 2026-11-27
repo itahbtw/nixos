@@ -8,6 +8,7 @@ Dendritic NixOS + Home Manager configuration for the `nixos` host.
 flake.nix                    flake-parts entry point
 flake.lock                   pinned inputs
 ruff.toml                    Python lint/format policy
+lib/mkWritableConfig.nix     shared helper for writable activation copies
 modules/
 ├── features/                self-registering features
 ├── hosts/nixos/             host bundle + machine facts
@@ -22,7 +23,6 @@ modules/
 scripts/                     helper scripts (secrets migration, linting)
 secrets/                     sops-encrypted secrets (created by migration)
 .githooks/pre-commit         format/lint staged Nix, shell, Python
-AGENTS.md                    agent build/test/maintenance notes
 ```
 
 ## How features work
@@ -144,7 +144,9 @@ sudo nix-store --optimise    # deduplicate the store
 ngc                          # nh clean all --optimise
 ```
 
-Review `ndiff` after a rebuild and use `nrr` to roll back if needed.
+Review `ndiff` after a rebuild and use `nrr` to roll back if needed. Commit
+`flake.lock` after a successful `nfu` + `nrs` so input updates are pinned. Keep
+`nixpkgs-unstable` and `linuxPackages_latest`; do not downgrade them.
 
 ## Secrets
 
@@ -185,8 +187,28 @@ git config core.hooksPath .githooks
   configs stay writable. Writes are atomic (temp file + `mv`), and runtime
   edits are overwritten on the next activation. Noctalia also writes theme
   files at runtime.
+- `starship.toml` is a writable activation copy too: `modules/features/shell.nix`
+  replaces Home Manager's symlink after `linkGeneration` so the Noctalia palette
+  hook can inject colors.
 - Host bundles (`host-<name>`) import that machine's `hostFact-<name>-*` modules,
   while all other modules are composed into every host. If a host should not
   have a common feature, give that feature an explicit `enable` option instead
   of maintaining a separate module list. Common features that reference
   `users.users.itah` assume that user exists on every host.
+
+## For coding agents
+
+This file is the single source of project documentation; there is no separate
+`AGENTS.md`. Run the validation commands above before reporting a change, and
+keep `nixfmt` authoritative for formatting.
+
+- Do not switch (`nrs`), commit, or push unless the user explicitly asks.
+  `nrd` builds without switching and is safe to run at any time.
+- New files must be `git add`ed before rebuilding — flakes only see tracked
+  files.
+- Attribute keys sort alphabetically; never encode precedence in file order.
+  Use explicit `imports` or `lib.mkBefore`/`lib.mkAfter`.
+- Prefer native module options; use `xdg.configFile` symlinks for static configs
+  and `lib/mkWritableConfig.nix` only for runtime-mutable ones.
+- For an opt-in feature, copy `modules/features/ocr.nix`: declare an `enable`
+  option defaulting to `true` and guard the body with `lib.mkIf`.
