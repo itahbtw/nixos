@@ -10,10 +10,7 @@ let
   # sops-nix is only imported once at least one encrypted secret exists, so a
   # fresh clone (and this migration commit) still evaluates. scripts/
   # migrate-secrets-to-sops.sh creates these files.
-  enabled =
-    haveSecret "wireguard-route64.conf"
-    || haveSecret "wireguard-vpnbook.conf"
-    || haveSecret "mariadb-website-password";
+  enabled = haveSecret "mariadb-website-password";
 
   # Decrypted paths mirror the encrypted filename under /run/secrets.
   mkSecret = name: {
@@ -59,39 +56,12 @@ in
             keyFile = "/var/lib/sops-nix/key.txt";
           };
 
-          secrets =
-            lib.optionalAttrs (haveSecret "wireguard-route64.conf") {
-              "wireguard-route64" = mkSecret "wireguard-route64.conf";
-            }
-            // lib.optionalAttrs (haveSecret "wireguard-vpnbook.conf") {
-              "wireguard-vpnbook" = mkSecret "wireguard-vpnbook.conf";
-            }
-            // lib.optionalAttrs (haveSecret "mariadb-website-password") {
-              "mariadb-website-password" = mkSecret "mariadb-website-password";
-            };
+          secrets = lib.optionalAttrs (haveSecret "mariadb-website-password") {
+            "mariadb-website-password" = mkSecret "mariadb-website-password";
+          };
         };
       })
 
-      # Point the consumers at the decrypted copies. When a secret is absent the
-      # module keeps its previous manual path.
-      (lib.optionalAttrs (haveSecret "wireguard-route64.conf") {
-        services = {
-          route64Tunnel = {
-            configFile = "/run/secrets/wireguard-route64.conf";
-          };
-        };
-      })
-      (lib.optionalAttrs (haveSecret "wireguard-vpnbook.conf") {
-        networking = {
-          wg-quick = {
-            interfaces = {
-              vpnbook = {
-                configFile = "/run/secrets/wireguard-vpnbook.conf";
-              };
-            };
-          };
-        };
-      })
       (lib.optionalAttrs (haveSecret "mariadb-website-password") {
         services = {
           websiteDbPasswordFile = "/run/secrets/mariadb-website-password";

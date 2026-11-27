@@ -18,8 +18,6 @@ _: {
         ngc = "nh clean all --optimise";
         nep = "nvim ~/Nixos/modules/features/packages.nix";
         ff = "fastfetch";
-        oup = "bash ~/Nixos/scripts/update-opencode-proxy.sh";
-
         cdn = "cd ~/Nixos";
         ".." = "cd ..";
         "..." = "cd ../..";

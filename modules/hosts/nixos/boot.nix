@@ -23,9 +23,7 @@ _: {
         };
 
         # Hardening. Several of these are already kernel defaults on this machine;
-        # setting them explicitly keeps them stable across kernel bumps. Avoid
-        # rp_filter here because the WARP/Docker and route64 setups use non-local
-        # source addresses.
+        # setting them explicitly keeps them stable across kernel bumps.
         kernel = {
           sysctl = {
             # Kernel-pointer / dmesg information leaks (recon hardening).

@@ -19,7 +19,7 @@ modules/
 ├── mariadb/                 init.sql bootstrap (no secrets)
 ├── noctalia/                starship palette template + hook
 └── umbriel/
-scripts/                     helper scripts (route64, opencode-proxy, secrets)
+scripts/                     helper scripts (secrets migration, linting)
 secrets/                     sops-encrypted secrets (created by migration)
 .githooks/pre-commit         format/lint staged Nix, shell, Python
 AGENTS.md                    agent build/test/maintenance notes
@@ -74,6 +74,12 @@ Host-agnostic features are exported as `flake.nixosModules` /
 alphabetically; never rely on file order for precedence — use `imports` or
 `lib.mkBefore`/`mkAfter`.
 
+Common features are enabled on every host. A feature that should be optional
+declares an `enable` option and guards its body with `lib.mkIf` — see
+`modules/features/ocr.nix` (`programs.ocr.enable`, default `true`). A host can
+set it to `false` in one of its `hostFact-*` modules. Keep the default `true`
+for features already enabled on this machine so existing hosts do not change.
+
 Raw config files belong in `modules/<app>/` and are referenced from the
 matching feature module. Private helper code goes in root `lib/` or under any
 `_`-prefixed path, which `import-tree` ignores.
@@ -108,18 +114,18 @@ fish.
 ## Validation
 
 ```bash
-nix flake check
-nixos-rebuild dry-build --flake ~/Nixos#nixos
 nix fmt
-nix develop
+nix flake check --no-build
+nixos-rebuild dry-build --flake ~/Nixos#nixos
 ```
 
-`nix flake check` runs `statix`, `deadnix`, `nixfmt`, `shellcheck` (for
-`scripts/*.sh` and `modules/noctalia/*.sh`), `ruff` (for `scripts/*.py`), and
-evaluates the NixOS toplevel.
-`nix develop` provides the same linting tools. The `unknown flake output
-'modules'` and `'homeManagerModules'` warnings are benign (dendritic/export
-outputs).
+`nix flake check --no-build` runs `statix`, `deadnix`, `nixfmt`, `shellcheck`
+(for `scripts/*.sh` and `modules/noctalia/*.sh`), and `umbriel config validate`,
+and evaluates every NixOS toplevel without building it. `nixos-rebuild
+dry-build` builds the system without switching. `nix develop` provides the same
+tools for manual use, plus `ruff` for any future Python scripts. The `unknown
+flake output 'modules'` and `'homeManagerModules'` warnings are benign
+(dendritic/export outputs).
 
 ## Updates and maintenance
 
@@ -145,7 +151,6 @@ Review `ndiff` after a rebuild and use `nrr` to roll back if needed.
 Machine secrets are encrypted with sops-nix + age and committed under
 `secrets/`; they are decrypted to `/run/secrets/` at activation:
 
-- WireGuard: `/run/secrets/wireguard-route64.conf`, `/run/secrets/wireguard-vpnbook.conf`
 - MariaDB: `/run/secrets/mariadb-website-password`
 
 Bootstrap once as root:
@@ -162,10 +167,6 @@ it `secrets/` is unrecoverable. Edit a secret with:
 sudo SOPS_AGE_KEY_FILE=/var/lib/sops-nix/key.txt \
   sops --input-type binary secrets/<file>
 ```
-
-The OpenCode proxy config in `/opt` is app-owned runtime state (the update
-script merges local overrides into it), so it is intentionally not managed by
-sops.
 
 ## Git hooks
 

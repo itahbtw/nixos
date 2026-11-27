@@ -1,9 +1,9 @@
 # Umbriel configuration for host "umbriel".
 #
-# Managed by home-manager (xdg.configFile), so this file is a read-only
-# symlink into the Nix store: edit it in the repo and run
-#   sudo nixos-rebuild switch --flake ~/Nixos#nixos
-# instead of editing ~/.config/umbriel/config.toml directly.
+# Managed by Home Manager as a writable activation copy
+# (lib/mkWritableConfig.nix): edit this file in the repo and run `nrs` instead
+# of editing ~/.config/umbriel/config.toml directly, which is overwritten on
+# every activation.
 #
 # Reference: https://docs.noctalia.dev/umbriel/
 
@@ -420,11 +420,13 @@ default_position = { x = 20, y = 20, anchor = "bottom_right" }
 match.app_id = "^helium$"
 default_scrolling_extent = 0.667
 
-# Mirror window: place wl-mirror on the TV output and make it fullscreen.
+# Mirror window: place wl-mirror on the TV output, fullscreen, without stealing
+# focus from the laptop (the toggle parks HDMI-A-1 out of pointer reach).
 [[window_rule]]
 match.app_id = "^at\\.yrlf\\.wl_mirror$"
 default_output = "HDMI-A-1"
 default_fullscreen = true
+default_focused = false
 
 [[window_rule]]
 match.title = "^notificationtoasts_.+_desktop"

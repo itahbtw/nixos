@@ -58,14 +58,13 @@ _: {
               touch $out
             '';
 
-        ruff =
-          pkgs.runCommand "ruff-check"
+        umbrielConfig =
+          pkgs.runCommand "umbriel-config-check"
             {
-              nativeBuildInputs = [ pkgs.ruff ];
+              nativeBuildInputs = [ pkgs.umbriel ];
             }
             ''
-              ruff check --no-cache ${../..}/scripts
-              ruff format --check --no-cache ${../..}/scripts
+              umbriel config validate -c ${../umbriel/config.toml}
               touch $out
             '';
       };

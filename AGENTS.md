@@ -9,23 +9,27 @@ Guidance for coding agents working in this repository.
 - `modules/hosts/nixos/`: host composition and hardware.
 - `modules/infrastructure/`: flake plumbing, HM base, checks.
 - `modules/<app>/`: raw config files copied into writable XDG paths.
+- `lib/mkWritableConfig.nix`: shared helper for writable activation copies.
 - `scripts/`: helper scripts (shellcheck-clean).
+- `ruff.toml`: Python lint/format policy for any future scripts.
 
 ## Validation
 
-Run before reporting a change:
+Run these before reporting a change:
 
 ```bash
 nix fmt
-statix check .
-deadnix --fail .
-nixfmt --check $(find . -path ./.git -prune -o -name '*.nix' -print)
-nix eval --raw .#nixosConfigurations.nixos.config.system.build.toplevel.drvPath
 nix flake check --no-build
+nixos-rebuild dry-build --flake ~/Nixos#nixos
 ```
 
-`nix flake check` also runs the `shellcheck` check for `scripts/*.sh` and
-`modules/noctalia/*.sh`. `unknown flake output 'modules'` is benign.
+- `nix flake check --no-build` runs `statix`, `deadnix`, `nixfmt`, `shellcheck`,
+  and `umbriel config validate`, and evaluates every NixOS toplevel without
+  building it.
+- `nixos-rebuild dry-build` builds the system without switching.
+- `nix develop` provides the same tools for manual use, plus `ruff` for any
+  future Python scripts.
+- `unknown flake output 'modules'` and `'homeManagerModules'` are benign.
 
 ## Build / switch
 
@@ -54,15 +58,11 @@ ngc                          # nh clean all --optimise
 Machine secrets are sops-nix + age encrypted and committed under `secrets/`,
 decrypted to `/run/secrets/` at activation:
 
-- `wireguard-route64.conf` → `/run/secrets/wireguard-route64.conf`
-- `wireguard-vpnbook.conf` → `/run/secrets/wireguard-vpnbook.conf`
 - `mariadb-website-password` → `/run/secrets/mariadb-website-password`
 
 The age key is `/var/lib/sops-nix/key.txt`. Back it up — without it `secrets/`
 is unrecoverable. `modules/features/secrets.nix` skips sops entirely when no
-encrypted file exists, so a fresh clone still evaluates. The OpenCode proxy
-config/API key under `/opt` is app-owned runtime state and is intentionally
-not managed here.
+encrypted file exists, so a fresh clone still evaluates.
 
 Edit a secret with:
 
@@ -80,8 +80,14 @@ those files are overwritten on the next `home-manager` activation.
 ## Rules
 
 - Keep `nixpkgs-unstable` and `linuxPackages_latest`; do not downgrade them.
-- Keep the LibreOffice SDPR override gated on `< 26.8.2` (tdf#168910).
+- LibreOffice runs the stock package on the pinned nixpkgs; the SDPR override
+  for tdf#168910 was dropped once 26.8.2 shipped. Restore it only if downgrading
+  below that version.
 - Commit `flake.lock` after a successful `nfu` + `nrs` so input updates are pinned.
 - Follow existing formatting; `nixfmt` is authoritative.
 - Prefer native module options; use `xdg.configFile` symlinks for static configs
   and `lib/mkWritableConfig.nix` only for runtime-mutable ones.
+- For a feature that should be opt-in, copy `modules/features/ocr.nix`: declare
+  `<namespace>.<name>.enable` with `default = true` and guard its body with
+  `lib.mkIf config.<namespace>.<name>.enable`. Hosts can disable it in a
+  `hostFact-*` module without changing shared module lists.
